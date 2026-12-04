@@ -77,6 +77,26 @@ def feature_hourly_demand(bundle):
     print(f"수요 수준: {demand_level(bundle, count)} (학습 데이터 시간당 대여량 분포 기준)")
 
 
+# ---------- 기능 B: 하루 시간대별 예측과 이용 추천 시간 ----------
+def feature_daily_plan(bundle):
+    print("\n[기능 B] 하루 24시간 대여 수요 예측과 이용 추천 시간")
+    print("하루 동안 날씨가 입력값으로 유지된다고 가정합니다.")
+    day = read_day_info()
+    weather = read_weather(bundle["ranges"])
+    counts = predict(bundle, [{**day, "hour": h, **weather} for h in range(24)])
+    peak = max(counts)
+    print("\n시각  예상 대여량")
+    for hour, count in enumerate(counts):
+        bar = "#" * int(30 * count / peak) if peak > 0 else ""
+        print(f"{hour:2d}시  {count:7,.0f}  {bar}")
+    active = [(h, c) for h, c in enumerate(counts) if 7 <= h <= 22]  # 활동 시간대
+    busy = sorted(active, key=lambda x: x[1], reverse=True)[:3]
+    calm = sorted(active, key=lambda x: x[1])[:3]
+    print("\n혼잡 예상 시간 (7~22시 중 상위 3):", ", ".join(f"{h}시" for h, _ in busy))
+    print("여유 예상 시간 (7~22시 중 하위 3):", ", ".join(f"{h}시" for h, _ in calm))
+    print(f"하루 예상 총 대여량: 약 {sum(counts):,.0f}대")
+
+
 def main():
     if not MODEL_PATH.is_file():
         raise SystemExit(f"모델 파일이 없습니다: {MODEL_PATH}\n먼저 bike_demand_model.py를 실행해 주세요.")
@@ -84,9 +104,9 @@ def main():
     print("<서울 따릉이 대여 수요 예측기>")
     print(f"모델 성능(평가 데이터): R² {bundle['metrics']['r2']:.3f}, 평균 오차(MAE) 약 {bundle['metrics']['mae']:.0f}대")
     print("학습 데이터는 2017.12~2018.11 서울시 전체 따릉이 시간당 대여량입니다.")
-    menu = {"1": feature_hourly_demand}
+    menu = {"1": feature_hourly_demand, "2": feature_daily_plan}
     while True:
-        print("\n1. 특정 시간 대여 수요 예측\n0. 종료")
+        print("\n1. 특정 시간 대여 수요 예측\n2. 하루 시간대별 예측과 이용 추천 시간\n0. 종료")
         choice = input("메뉴 선택: ").strip()
         if choice == "0":
             print("프로그램을 종료합니다.")
@@ -94,7 +114,7 @@ def main():
         if choice in menu:
             menu[choice](bundle)
         else:
-            print("0~1 중에서 선택해 주세요.")
+            print("0~2 중에서 선택해 주세요.")
 
 
 if __name__ == "__main__":

@@ -97,6 +97,29 @@ def feature_daily_plan(bundle):
     print(f"하루 예상 총 대여량: 약 {sum(counts):,.0f}대")
 
 
+# ---------- 기능 C: 날씨 변화에 따른 수요 비교 ----------
+def feature_weather_scenario(bundle):
+    print("\n[기능 C] 날씨 변화에 따른 대여 수요 비교")
+    print("먼저 기준 상황을 입력합니다.")
+    day = read_day_info()
+    hour = read_number("시각 (0~23시): ", 0, 23, integer=True)
+    base = read_weather(bundle["ranges"])
+    lo, hi = bundle["ranges"]["temp"]
+    scenarios = {
+        "기준 날씨": base,
+        "기온 5°C 상승": {**base, "temp": min(hi, base["temp"] + 5)},
+        "기온 5°C 하강": {**base, "temp": max(lo, base["temp"] - 5)},
+        "시간당 비 3mm": {**base, "rain": 3.0},
+        "강풍 (풍속 5m/s)": {**base, "wind": 5.0},
+    }
+    counts = predict(bundle, [{**day, "hour": hour, **w} for w in scenarios.values()])
+    base_count = counts[0]
+    print(f"\n{day['month']}월 {WEEKDAY_NAMES[day['weekday']]}요일 {hour}시 기준")
+    for name, count in zip(scenarios, counts):
+        change = (count - base_count) / base_count * 100 if base_count > 0 else 0.0
+        print(f"{name:14s} 약 {count:7,.0f}대  (기준 대비 {change:+.1f}%)")
+
+
 def main():
     if not MODEL_PATH.is_file():
         raise SystemExit(f"모델 파일이 없습니다: {MODEL_PATH}\n먼저 bike_demand_model.py를 실행해 주세요.")
@@ -104,9 +127,9 @@ def main():
     print("<서울 따릉이 대여 수요 예측기>")
     print(f"모델 성능(평가 데이터): R² {bundle['metrics']['r2']:.3f}, 평균 오차(MAE) 약 {bundle['metrics']['mae']:.0f}대")
     print("학습 데이터는 2017.12~2018.11 서울시 전체 따릉이 시간당 대여량입니다.")
-    menu = {"1": feature_hourly_demand, "2": feature_daily_plan}
+    menu = {"1": feature_hourly_demand, "2": feature_daily_plan, "3": feature_weather_scenario}
     while True:
-        print("\n1. 특정 시간 대여 수요 예측\n2. 하루 시간대별 예측과 이용 추천 시간\n0. 종료")
+        print("\n1. 특정 시간 대여 수요 예측\n2. 하루 시간대별 예측과 이용 추천 시간\n3. 날씨 변화에 따른 수요 비교\n0. 종료")
         choice = input("메뉴 선택: ").strip()
         if choice == "0":
             print("프로그램을 종료합니다.")
@@ -114,7 +137,7 @@ def main():
         if choice in menu:
             menu[choice](bundle)
         else:
-            print("0~2 중에서 선택해 주세요.")
+            print("0~3 중에서 선택해 주세요.")
 
 
 if __name__ == "__main__":
